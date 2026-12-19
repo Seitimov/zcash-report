@@ -32,6 +32,9 @@ zecledger.exe
 *.xls
 output/
 
+# ===== Кэш курсов (report: rates.py) =====
+rates_cache.json
+
 # ===== Python =====
 __pycache__/
 *.py[cod]

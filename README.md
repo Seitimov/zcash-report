@@ -13,27 +13,29 @@
 
 **Viewing key даёт только просмотр.** С ним нельзя потратить деньги, поэтому бухгалтеру можно его передать без риска для средств.
 
-Платежи ищет готовая программа [ZecLedger](https://github.com/vancube2/zecledger). Мы вызываем её из Python и сами на Rust ничего не пишем.
+Платежи ищет готовая программа [ZecLedger](https://github.com/vancube2/zecledger). Мы вызываем её из Python и сами на Rust ничего не пишем. Подробности: [docs/zecledger_notes.md](docs/zecledger_notes.md).
 
 ## Как устроено
 
 ```
-Сайт (frontend/)  →  API (backend/)  →  ZecLedger  →  блокчейн Zcash
-                          ↓
-                 пересчёт в тенге + Excel (report/)
+Сайт (frontend/)  →  API  →  ZecLedger (в Docker)  →  блокчейн Zcash
+                      ↓
+         пересчёт в тенге + Excel (report.py, rates.py)
 ```
 
 ## Команда
 
-| Кто     | Папка       | Что делает                                   |
-|---------|-------------|----------------------------------------------|
-| Чингис  | `backend/`  | ZecLedger + Python + FastAPI (API)           |
-| Жасулан | `report/`   | пересчёт в тенге и выгрузка в Excel          |
-| Мадина  | `frontend/` | сайт и презентация                           |
+| Кто     | Где                                                          | Что делает                         |
+|---------|--------------------------------------------------------------|------------------------------------|
+| Чингис  | `backend/`                                                   | ZecLedger + Python + FastAPI (API) |
+| Жасулан | `report.py`, `rates.py`, `server.py`, `demo.py` (пока в корне) | пересчёт в тенге и выгрузка в Excel |
+| Мадина  | `frontend/`                                                  | сайт и презентация                 |
+
+> Файлы Жасулана пока лежат в корне репозитория. Переносить ли их в `report/`, решаем вместе.
 
 ## Формат данных (общий для всех)
 
-Не менять без согласования с командой. Пример лежит в [docs/sample_payments.json](docs/sample_payments.json).
+Не менять без согласования с командой. Примеры: [docs/sample_payments.json](docs/sample_payments.json) и [mock_payments.json](mock_payments.json).
 
 Список платежей. Каждый платёж выглядит так:
 
@@ -45,16 +47,48 @@
 - `amount_zec`: сумма в ZEC (число);
 - `memo`: текстовая заметка к платежу (может быть пустой строкой).
 
-После пересчёта (`report/`) у каждого платежа появляются ещё два поля:
+После пересчёта (`report.py`) у каждого платежа появляются:
 
 - `rate_kzt`: курс 1 ZEC в тенге на дату платежа;
-- `amount_kzt`: сумма в тенге.
+- `amount_kzt`: сумма в тенге;
+- `zec_usd`, `usd_kzt`: из чего посчитан курс (для прозрачности).
+
+## API
+
+Сейчас в репозитории два API. Оба временные и работают на выдуманных платежах:
+
+| Файл | Адреса | Что отдаёт |
+|---|---|---|
+| `server.py` (Жасулан) | `GET /report`, `GET /report.xlsx` | платежи с тенге, итоги, Excel |
+| `backend/main.py` (Чингис) | `POST /payments` | только платежи в ZEC |
+
+Дальше они объединятся: настоящий `get_payments()` из `backend/` (вызов ZecLedger) подключится к адресам `/report` и `/report.xlsx`.
 
 ## Как запустить
 
-### Backend (API)
-
 Нужен Python 3.11 или новее.
+
+### Пересчёт в тенге и Excel (Жасулан)
+
+Из корня репозитория:
+
+```powershell
+python -m venv venv
+venv\Scripts\python -m pip install -r requirements.txt
+venv\Scripts\python demo.py
+venv\Scripts\python demo.py --from 2026-12-05 --to 2026-12-16
+venv\Scripts\python demo.py --offline    # без интернета, фиксированный курс
+```
+
+Временный сервер для сайта:
+
+```powershell
+venv\Scripts\python -m uvicorn server:app --reload --port 8000
+```
+
+Документация с кнопкой «попробовать»: http://localhost:8000/docs
+
+### Backend (Чингис)
 
 ```powershell
 cd backend
@@ -64,11 +98,29 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-API откроется на http://127.0.0.1:8000. Документация с кнопкой «попробовать» будет на http://127.0.0.1:8000/docs.
+API откроется на http://127.0.0.1:8000, документация на http://127.0.0.1:8000/docs.
 
-### Report и Frontend
+Оба сервера по умолчанию используют порт 8000. Чтобы запустить их одновременно, одному из них укажите другой порт: `--port 8001`.
+
+### ZecLedger
+
+Работает через Docker (Linux-версия): на Windows с включённым Smart App Control файл `zecledger.exe` блокируется. Подробности: [docs/zecledger_notes.md](docs/zecledger_notes.md).
+
+### Frontend
 
 Инструкции появятся по мере готовности.
+
+## Курсы валют
+
+**Курс:** ZEC/KZT = ZEC/USD (CoinGecko) × USD/KZT (официальный курс Нацбанка РК).
+У CoinGecko нет тенге, поэтому считаем через доллар. Курсы кэшируются в `rates_cache.json` (файл не попадает в git).
+
+Ограничения:
+
+- Бесплатный CoinGecko отдаёт историю только за последний год и примерно 10–30 запросов в минуту.
+  Если упрёмся в лимит, получим бесплатный demo-ключ и зададим `COINGECKO_API_KEY`.
+- Курс CoinGecko берётся на 00:00 UTC даты платежа.
+- В выходные у Нацбанка берётся курс последнего рабочего дня.
 
 ## Безопасность
 
