@@ -1,0 +1,32 @@
+.connect { width: min(91%, 544px); margin: clamp(24px,4vw,60px) auto 64px; }
+.connect-card { padding: clamp(22px,3vw,36px); margin-top: 18px; border-radius: 17px; box-shadow: 0 12px 42px #191b1a08; font-size: 15px; }
+.connect form { margin-top: 24px; }
+.connect label, .range-fields label, .review-line { font-weight: 700; font-size: 14px; }
+.key-input, .search { position: relative; }
+.key-input .icon-btn, .search svg { position: absolute; top: 50%; transform: translateY(-50%); right: 6px; color: var(--muted); }
+.key-input .icon-btn:active:not(:disabled) { transform: translateY(-50%); }
+.key-input input, .range-fields input, .search input, .review-line select, .mobile-sort select {
+  display: block; width: 100%; min-width: 0; padding: 11px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 500;
+}
+.key-input input { margin: 8px 0; padding-right: 48px; }
+input::placeholder { color: var(--muted); }
+.note, .error { margin: 18px 0; padding: 13px; border-radius: 8px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.note { display: flex; align-items: flex-start; gap: 10px; background: var(--wash); color: var(--ochre); }
+.error { color: var(--negative); background: color-mix(in srgb,var(--negative) 8%,transparent); animation: fade-in .2s; }
+.or { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 13px; margin-block: 16px; }
+.or::before, .or::after { content: ''; height: 1px; background: var(--border); flex: 1; }
+.preset { display: flex; align-items: center; justify-content: space-between; padding: 10px 13px; border-radius: 8px; font-size: 14px; font-weight: 620; }
+.preset:hover { background: var(--soft); }
+.preset[aria-pressed=true] { background: var(--wash); color: var(--ochre); }
+.range-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 12px; }
+.range-fields input { margin-top: 7px; color-scheme: inherit; }
+.range-fields label { min-width: 0; }
+.review-line { display: grid; gap: 6px; margin-bottom: 24px; }
+.review-line span { font-size: 13px; color: var(--muted); }
+.skeleton { display: grid; gap: 8px; margin-top: 18px; }
+.skeleton i { background: var(--border); height: 20px; border-radius: 6px; animation: pulse 1s infinite alternate; }
+.skeleton i:last-child { width: 70%; }
+.spin { animation: rotate 1s infinite linear; }
+@keyframes pulse { to { opacity: .42; } }
+@keyframes rotate { to { transform: rotate(360deg); } }

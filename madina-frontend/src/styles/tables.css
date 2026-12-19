@@ -1,0 +1,66 @@
+.table-header, .table-tools { padding: 20px 22px; }
+.table-tools, .pagination { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.search { width: min(100%,355px); }
+.search svg { left: 12px; right: auto; }
+.search input { padding: 10px 12px 10px 38px; }
+.mobile-sort { display: none; }
+.pagination { padding: 10px 18px; border-top: 1px solid var(--border); justify-content: flex-end; font-size: 13px; }
+.pagination span { margin-right: 10px; }
+.workspace table { width: 100%; font-size: 13px; border-spacing: 0; text-align: left; }
+.workspace table th { font-size: 12px; color: var(--muted); font-weight: 620; }
+.workspace th, .workspace td { padding: 15px 13px; border-top: 1px solid var(--border); }
+.workspace tr > :first-child { padding-left: 22px; }
+.workspace tr > :last-child { padding-right: 22px; }
+.workspace th button { display: inline-flex; gap: 6px; align-items: center; text-align: inherit; }
+.workspace th button:hover { color: var(--ink); }
+.workspace th[aria-sort] { color: var(--ink); }
+.payments tr > :nth-child(n+3), .matches tr > :nth-child(2), .matches tr > :nth-child(3) { text-align: right; }
+.payments td, .matches td { overflow-wrap: anywhere; }
+.payments td.mono { white-space: nowrap; }
+.payments tbody tr { cursor: pointer; transition: background-color .2s; animation: fade-in .22s backwards; }
+.payments tbody tr:hover { background: var(--soft); }
+.payments td.memo { min-width: 100px; max-width: 275px; font-weight: 660; }
+.memo button { text-align: left; overflow-wrap: anywhere; }
+.memo button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rate_kzt { color: var(--muted); }
+.amount_kzt { font-weight: 500; }
+.details > div { display: grid; gap: 7px; padding-block: 18px; border-bottom: 1px solid var(--border); }
+.details dt { color: var(--muted); font-size: 14px; }
+.details dd { font-size: 17px; overflow-wrap: anywhere; }
+.matches th { border-top: 0; }
+.matches td { padding-block: 16px; }
+.matches td:last-child { text-align: right; }
+.matches .text-link, .table-header .text-link { font-size: 13px; }
+.status { font-weight: 680; }
+.paid { color: var(--positive); }
+.partial, .overpaid { color: var(--ochre); }
+.unpaid { color: var(--negative); }
+.unmatched { color: var(--muted); }
+@media screen and (max-width: 1150px) {
+  .workspace th, .workspace td { padding-inline: 8px; }
+  .workspace tr > :first-child { padding-left: 14px; }
+  .workspace tr > :last-child { padding-right: 14px; }
+  .workspace table { font-size: 12px; }
+  .workspace table th { font-size: 11px; }
+  .table-header, .table-tools { padding: 16px; }
+}
+@media screen and (max-width: 720px) {
+  .workspace table, .workspace tbody { display: block; }
+  .workspace thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .workspace .panel tr > td { display: block; padding: 0; border: none; font-size: 12px; }
+  .workspace tr { display: grid; padding: 16px; border-top: 1px solid var(--border); gap: 9px; }
+  .workspace .payments tr { grid-template-columns: minmax(0,1fr) auto; }
+  .workspace .payments td.memo { grid-area: 1/1; min-width: 0; font-size: 13px; }
+  .workspace .payments .amount_kzt { grid-area: 1/2; font-size: 13px; }
+  .amount_kzt::after { content: " ₸"; }
+  .date { color: var(--muted); }
+  .amount_zec::after { content: " ZEC"; }
+  .workspace .payments .rate_kzt { grid-column: 1/-1; display: flex; justify-content: space-between; font-size: 11px; }
+  .rate_kzt::before, .matches td[data-label]::before { content: attr(data-label); font-family: 'Manrope Variable',sans-serif; color: var(--muted); font-weight: 550; text-align: left; }
+  .workspace .panel .matches td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: right; font-size: 13px; }
+  .matches tr:first-child { border-top: 0; }
+  .matches td:empty { display: none; }
+  .mobile-sort { display: flex; align-items: center; width: 100%; gap: 10px; }
+  .search { width: 100%; }
+  .table-header { gap: 8px; }
+}
