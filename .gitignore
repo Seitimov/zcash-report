@@ -1,0 +1,53 @@
+# ===== Секреты: НИКОГДА не коммитить =====
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*viewing_key*
+*viewingkey*
+*ufvk*
+*seed*
+*mnemonic*
+secrets/
+
+# ===== Кошельки и базы данных (ZecLedger хранит данные кошелька в SQLite) =====
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+wallet*/
+*.wallet
+*.dat
+
+# ===== Программа ZecLedger (скачивается каждым себе, в git не храним) =====
+tools/
+zecledger*.zip
+zecledger.exe
+
+# ===== Готовые отчёты (могут содержать реальные платежи) =====
+*.xlsx
+*.xls
+output/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== Node (на случай, если фронтенд будет на npm) =====
+node_modules/
+
+# ===== Редакторы и ОС =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
