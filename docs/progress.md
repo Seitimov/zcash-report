@@ -56,7 +56,7 @@ zingo-cli 8 и 9 выходят в сеть только через Mixnet (се
 ## Что делать дальше
 
 1. ✅ Решено командой: `date` по Астане (UTC+5), исходное время в новом поле `timestamp_utc`, `memo` пустая строка при отсутствии. Реализовано, формат описан в README.
-   - [x] Проверено: ZecLedger 0.2.0 memo не отдаёт, `memo` всегда `""`. Варианты, как всё-таки получить memo, перечислены в [zecledger_notes.md](zecledger_notes.md). Решение за командой.
+   - [x] Проверено: ZecLedger 0.2.0 memo не отдаёт. **Решение команды (2026-12-20): `memo` оставляем пустой строкой `""`.** Другие варианты (чтение из базы ZecLedger, просьба автору) записаны в [zecledger_notes.md](zecledger_notes.md) на будущее.
 2. ✅ `get_payments()` подключён к `server.py` (с согласия команды). Адреса теперь `POST /report` и `POST /report.xlsx`, ключ в теле запроса. Проверено на тестовом ключе: тенге, итоги, Excel, ошибки; демо-режим `USE_MOCK_PAYMENTS=1`.
 3. Сайт Мадины: заполнить `adapters` в `madina-frontend/src/services/api.ts` под `POST /report` и `POST /report.xlsx` и задать `VITE_API_BASE_URL`, `VITE_TRANSACTIONS_PATH=report`, `VITE_REPORT_PATH=report.xlsx`.
 4. ✅ Исходящий платёж проверен: `kind: "sent"`, сумма отрицательная. `parse_report` такие платежи пропускает.
