@@ -10,49 +10,48 @@
 - [x] ZecLedger запускается в Docker (Linux-версия, образ `debian:bookworm-slim`). Windows-версию блокирует Smart App Control.
 - [x] Собран Docker-образ **`zingo-cli:8.0.0`**: консольный кошелёк Zcash (zingolib v8.0.0) из официальных исходников. Нужен только для того, чтобы создать тестовый кошелёк и получить viewing key.
   - Dockerfile лежит в `tools/zingo/Dockerfile`. Папка `tools/` в `.gitignore`, поэтому у других участников этого файла нет.
-  - Сборка идёт около 20 минут. Первая попытка упала из-за сбоя сети при скачивании компилятора Rust, вторая прошла успешно.
-- [x] Создан тестовый кошелёк в **testnet**.
-- [ ] Монеты из faucet: запрошены, получение ещё не подтверждено.
+  - Сборка идёт около 20 минут.
+- [x] Создан тестовый кошелёк в **testnet**, получено 0.125 TAZ из faucet.
+- [x] Viewing key, birthday и пароль для базы ZecLedger записаны в `backend/.env` (файл не попадает в git).
+- [x] ZecLedger проверен на настоящем ключе: `sync`, `balance`, `history`, `wallet-report`. Платёж найден, настоящий JSON записан в [zecledger_notes.md](zecledger_notes.md#настоящий-json).
 
-## Где лежит тестовый кошелёк
+## Где что лежит
 
-- Docker-том **`zingo-testnet-wallet`**, файл `zingo-wallet.dat` внутри тома. В этом файле хранится seed-фраза, поэтому том не удалять и никуда не копировать.
-- Это кошелёк testnet: настоящих денег в нём нет.
-- Посмотреть адрес кошелька (команда не выходит в интернет):
+| Что | Где |
+|---|---|
+| Тестовый кошелёк (seed-фраза) | Docker-том **`zingo-testnet-wallet`**, файл `zingo-wallet.dat`. Не удалять и никуда не копировать |
+| База ZecLedger (синхронизированный кошелёк, зашифрована) | Docker-том **`zecledger-testnet-data`**, внутри контейнера `/root/.cache/zecledger` |
+| Viewing key, birthday, пароль базы | `backend/.env`: `ZEC_NETWORK`, `ZEC_VIEWING_KEY`, `ZEC_BIRTHDAY`, `ZECLEDGER_PASSPHRASE` |
 
-  ```powershell
-  docker run --rm --network none -v zingo-testnet-wallet:/wallet zingo-cli:8.0.0 --chain testnet --offline --data-dir /wallet addresses
-  ```
+Это кошелёк testnet: настоящих денег в нём нет.
 
-### Почему кошелёк работает без интернета
+Посмотреть адрес кошелька (команда не выходит в интернет):
 
-zingo-cli 8 подключается к сети только через Mixnet (сеть Nym), и для этого нужна отдельная программа `nym-proxy`. В нашей сборке её нет. Нам это не мешает:
+```powershell
+docker run --rm --network none -v zingo-testnet-wallet:/wallet zingo-cli:8.0.0 --chain testnet --offline --data-dir /wallet addresses
+```
 
-- адрес и viewing key вычисляются из seed-фразы на месте, интернет для этого не нужен;
-- блокчейн читает ZecLedger, а не zingo-cli.
+### Почему zingo-cli работает без интернета
 
-Поэтому zingo-cli всегда запускаем с `--offline` и `--network none`.
+zingo-cli 8 подключается к сети только через Mixnet (сеть Nym), и для этого нужна отдельная программа `nym-proxy`. В нашей сборке её нет. Нам это не мешает: адрес и viewing key вычисляются из seed-фразы на месте, а блокчейн читает ZecLedger. Поэтому zingo-cli всегда запускаем с `--offline` и `--network none`.
 
-## ⚠️ Проверить: birthday height 4133900
+## Birthday height: проверено
 
-У кошелька birthday height (номер блока, с которого ищем платежи) равен **4133900**. Это значение zingo-cli подставил сам: кошелёк создан без интернета, высоту из сети он не брал.
-
-Что нужно проверить:
-
-- Текущая высота testnet должна быть **не меньше** 4133900. Иначе платёж из faucet попадёт в блок раньше birthday, и ZecLedger его не найдёт.
-- Как проверить: при первом `sync` в ZecLedger посмотреть, до какого блока дошла синхронизация. Если высота меньше 4133900, указать в ZecLedger birthday меньше высоты блока с платежом.
+- zingo-cli без интернета поставил birthday **4133900**. Он ниже текущей высоты testnet (около 4 765 000), так что ошибкой не был, но синхронизация шла бы через 630 тысяч лишних блоков.
+- В `backend/.env` записан birthday **4765000**: это немного раньше платежа из faucet (блок 4765185). Первая синхронизация заняла 6 секунд.
 
 ## Где мы остановились
 
-Шаг 2 из списка задач: адрес передан в faucet https://faucet.testnet.valargroup.dev/, ждём монеты.
+Пункт 3 плана выполнен: ZecLedger работает с тестовым ключом, формат JSON известен.
 
 ## Что делать дальше
 
-1. Убедиться, что монеты из faucet пришли.
-2. Достать viewing key (`uviewtest...`) командой `export_ufvk` и записать его вместе с birthday height в `backend/.env`. Ключ в чат и в git не выводить. Файл `.env` уже в `.gitignore`.
-3. Пункт 3 плана: запустить ZecLedger с этим ключом.
-   - `sync --testnet`: ключ и birthday подаём через stdin, пароль через переменную `ZECLEDGER_PASSPHRASE`. Базу хранить в Docker-томе.
-   - Замерить время синхронизации и проверить birthday (см. раздел выше).
-   - `wallet-report --testnet -o <файл>`: посмотреть настоящий JSON (названия полей, ZEC или zatoshi, есть ли memo, как отмечены входящие платежи).
-4. Закрыть вопросы из раздела «Что осталось выяснить» в [zecledger_notes.md](zecledger_notes.md).
-5. Пункт 4 плана: настоящий `get_payments()` в `backend/`, перевод в наш формат `{"date", "amount_zec", "memo"}`.
+1. **Решить с командой:**
+   - часовой пояс: ZecLedger отдаёт время в UTC, а платёж после 19:00 UTC в Казахстане уже следующий день;
+   - memo: в отчёте ZecLedger его нет.
+2. Пункт 4 плана: настоящий `get_payments()` в `backend/`.
+   - Запуск в Docker: `sync --testnet`, затем `wallet-report --testnet -o report` (получаются `report.json` и `report.csv`).
+   - Перевод в наш формат: берём только `kind == "received"`, `date[:10]`, `amount_zec`, `memo: ""`.
+   - Фильтр по датам делаем в Python.
+3. Подключить `get_payments()` к `/report` и `/report.xlsx` Жасулана.
+4. По желанию: проверить исходящий платёж (`kind: "sent"`). Для этого zingo-cli должен отправить транзакцию, а без Mixnet он не выходит в сеть.
