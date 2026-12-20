@@ -1,24 +1,23 @@
 """
 API для Zcash-отчёта.
 
-Пока это ЗАГЛУШКА: вместо настоящего поиска платежей через ZecLedger
-отдаём выдуманные платежи из docs/sample_payments.json.
+POST /payments: по viewing key находит входящие платежи через ZecLedger
+(см. zecledger.py) и отдаёт их в общем формате (см. README).
+
+Перед запуском нужен файл backend/.env с ZECLEDGER_PASSPHRASE
+(и, по желанию, ZEC_BIRTHDAY), а также запущенный Docker Desktop.
 
 Запуск (из папки backend, с активированным venv):
     uvicorn main:app --reload
 """
 
-import json
 from datetime import date
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-# Путь к файлу с примерами. Считаем его от места, где лежит этот файл,
-# чтобы всё работало, из какой бы папки ни запустили сервер.
-SAMPLE_FILE = Path(__file__).resolve().parent.parent / "docs" / "sample_payments.json"
+from zecledger import ZecLedgerError, get_payments, network_of
 
 app = FastAPI(title="Zcash-отчёт для бухгалтера")
 
@@ -39,6 +38,9 @@ class PaymentsRequest(BaseModel):
     viewing_key: str
     date_from: date
     date_to: date
+    # Номер блока, с которого искать платежи. Нужен только при первом запросе
+    # с этим ключом. Если не указан, берём ZEC_BIRTHDAY из backend/.env.
+    birthday: int | None = None
 
 
 class Payment(BaseModel):
@@ -49,11 +51,6 @@ class Payment(BaseModel):
     memo: str
 
 
-def load_sample_payments() -> list[dict]:
-    with open(SAMPLE_FILE, encoding="utf-8") as f:
-        return json.load(f)
-
-
 @app.get("/")
 def health():
     """Простая проверка, что сервер жив."""
@@ -62,17 +59,25 @@ def health():
 
 @app.post("/payments", response_model=list[Payment])
 def payments(req: PaymentsRequest):
-    if not req.viewing_key.strip():
+    key = req.viewing_key.strip()
+    if not key:
         raise HTTPException(status_code=400, detail="viewing_key пустой")
     if req.date_from > req.date_to:
         raise HTTPException(status_code=400, detail="date_from позже, чем date_to")
 
-    # ВАЖНО: viewing key никуда не печатаем и не сохраняем.
+    # ВАЖНО: viewing key никуда не печатаем и не сохраняем (кроме зашифрованной базы ZecLedger).
+    try:
+        network_of(key)  # неправильное начало ключа: ошибка пользователя, код 400
+    except ZecLedgerError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
-    # Заглушка: берём примеры и оставляем только платежи внутри периода.
-    result = []
-    for p in load_sample_payments():
-        d = date.fromisoformat(p["date"])
-        if req.date_from <= d <= req.date_to:
-            result.append(p)
-    return result
+    try:
+        all_payments = get_payments(key, req.birthday)
+    except ZecLedgerError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+    # У ZecLedger нет фильтра по датам, поэтому фильтруем сами.
+    return [
+        p for p in all_payments
+        if req.date_from <= date.fromisoformat(p["date"]) <= req.date_to
+    ]

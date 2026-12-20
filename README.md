@@ -55,12 +55,12 @@
 
 ## API
 
-Сейчас в репозитории два API. Оба временные и работают на выдуманных платежах:
+Сейчас в репозитории два API. `server.py` пока работает на выдуманных платежах, `backend/main.py` уже на настоящих:
 
 | Файл | Адреса | Что отдаёт |
 |---|---|---|
 | `server.py` (Жасулан) | `GET /report`, `GET /report.xlsx` | платежи с тенге, итоги, Excel |
-| `backend/main.py` (Чингис) | `POST /payments` | только платежи в ZEC |
+| `backend/main.py` (Чингис) | `POST /payments` | только платежи в ZEC, **настоящие** (через ZecLedger) |
 
 Дальше они объединятся: настоящий `get_payments()` из `backend/` (вызов ZecLedger) подключится к адресам `/report` и `/report.xlsx`.
 
@@ -90,8 +90,11 @@ venv\Scripts\python -m uvicorn server:app --reload --port 8000
 
 ### Backend (Чингис)
 
+Нужны запущенный Docker Desktop и Linux-версия ZecLedger в `tools/zecledger/linux/` (см. [docs/zecledger_notes.md](docs/zecledger_notes.md)).
+
 ```powershell
 cd backend
+copy .env.example .env      # затем впишите свой пароль в .env
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
@@ -99,6 +102,8 @@ uvicorn main:app --reload
 ```
 
 API откроется на http://127.0.0.1:8000, документация на http://127.0.0.1:8000/docs.
+
+`POST /payments` принимает `{"viewing_key": "...", "date_from": "ГГГГ-ММ-ДД", "date_to": "ГГГГ-ММ-ДД", "birthday": 4765000}` (`birthday` необязателен) и отдаёт входящие платежи в общем формате. Первый запрос с новым ключом синхронизирует кошелёк и может быть долгим; следующие занимают несколько секунд. Пока что `date` в UTC, а `memo` всегда пустой: ZecLedger его не отдаёт.
 
 Оба сервера по умолчанию используют порт 8000. Чтобы запустить их одновременно, одному из них укажите другой порт: `--port 8001`.
 
