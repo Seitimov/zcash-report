@@ -48,9 +48,8 @@ zingo-cli 8 подключается к сети только через Mixnet 
 
 ## Что делать дальше
 
-1. **Решить с командой:**
-   - часовой пояс: ZecLedger отдаёт время в UTC, а платёж после 19:00 UTC в Казахстане уже следующий день;
-   - memo: в отчёте ZecLedger его нет.
+1. ✅ Решено командой: `date` по Астане (UTC+5), исходное время в новом поле `timestamp_utc`, `memo` пустая строка при отсутствии. Реализовано, формат описан в README.
+   - [ ] Проверить, отдаёт ли ZecLedger memo: отправить платёж самому себе с memo «Заказ 15». Нужна `nym-proxy` для zingo-cli (см. [zecledger_notes.md](zecledger_notes.md)).
 2. ✅ `get_payments()` подключён к `server.py` (с согласия команды). Адреса теперь `POST /report` и `POST /report.xlsx`, ключ в теле запроса. Проверено на тестовом ключе: тенге, итоги, Excel, ошибки; демо-режим `USE_MOCK_PAYMENTS=1`.
 3. Сайт Мадины: заполнить `adapters` в `madina-frontend/src/services/api.ts` под `POST /report` и `POST /report.xlsx` и задать `VITE_API_BASE_URL`, `VITE_TRANSACTIONS_PATH=report`, `VITE_REPORT_PATH=report.xlsx`.
 4. По желанию: проверить исходящий платёж (`kind: "sent"`). Для этого zingo-cli должен отправить транзакцию, а без Mixnet он не выходит в сеть.

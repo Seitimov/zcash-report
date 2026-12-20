@@ -46,9 +46,10 @@ class PaymentsRequest(BaseModel):
 class Payment(BaseModel):
     """Один платёж в нашем общем формате (см. README)."""
 
-    date: date
+    date: date           # дата по времени Астаны (UTC+5)
+    timestamp_utc: str   # исходное время блока в UTC, например "2026-12-20T08:02:40Z"
     amount_zec: float
-    memo: str
+    memo: str            # "" если memo нет
 
 
 @app.get("/")

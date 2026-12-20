@@ -3,7 +3,9 @@
 
 Главная функция: get_payments(viewing_key, birthday=None).
 Она возвращает список платежей в общем формате (см. README):
-    [{"date": "2026-12-20", "amount_zec": 0.125, "memo": ""}, ...]
+    [{"date": "2026-12-20", "timestamp_utc": "2026-12-20T08:02:40Z",
+      "amount_zec": 0.125, "memo": ""}, ...]
+date: дата по времени Астаны (UTC+5), timestamp_utc: исходное время блока в UTC.
 
 Как это работает:
 1. Запускаем Linux-версию ZecLedger в Docker-контейнере
@@ -35,6 +37,7 @@ import os
 import re
 import subprocess
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -109,6 +112,24 @@ def hide_secrets(text: str) -> str:
     return re.sub(r"[A-Za-z0-9]{60,}", "<hidden>", text)
 
 
+# Время Казахстана (Asia/Almaty). С 1 марта 2024 года во всём Казахстане
+# единое время UTC+5 без перехода на летнее, поэтому берём фиксированное смещение:
+# в Windows-Python нет встроенной базы часовых поясов, а пакет tzdata не нужен.
+# До марта 2024 в Алматы было UTC+6, но такие даты нам не нужны:
+# бесплатный CoinGecko всё равно отдаёт курсы только за последний год.
+ALMATY = timezone(timedelta(hours=5), "Asia/Almaty")
+
+
+def to_almaty(utc_text: str) -> tuple[str, str]:
+    """"2026-12-20 19:30:00" (UTC от ZecLedger) -> ("2026-12-21", "2026-12-20T19:30:00Z").
+
+    Первое: дата платежа по времени Астаны (для поля date и курса).
+    Второе: исходное время в UTC, ISO 8601 (для поля timestamp_utc).
+    """
+    utc = datetime.fromisoformat(utc_text.strip()).replace(tzinfo=timezone.utc)
+    return utc.astimezone(ALMATY).date().isoformat(), utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def parse_report(report: list[dict]) -> list[dict]:
     """report.json от ZecLedger -> наш общий формат. Только входящие платежи.
 
@@ -116,23 +137,27 @@ def parse_report(report: list[dict]) -> list[dict]:
         {"txid": "...", "height": 4765185, "date": "2026-12-20 08:02:40",
          "amount_zec": 0.125, "fee_zec": 0.0, "kind": "received"}
 
-    ВНИМАНИЕ:
-    - date у ZecLedger в UTC. Пока берём дату UTC как есть
-      (решение по часовому поясу Казахстана за командой).
-    - memo ZecLedger не отдаёт, поэтому пустая строка.
+    Результат:
+        {"date": "2026-12-20", "timestamp_utc": "2026-12-20T08:02:40Z",
+         "amount_zec": 0.125, "memo": ""}
+
+    - date ZecLedger отдаёт в UTC; мы переводим в дату по Астане (UTC+5).
+    - memo: если ZecLedger его не отдал, пустая строка "".
     """
     payments = []
     for row in report:
         if row.get("kind") != "received":
             continue
+        local_date, timestamp_utc = to_almaty(str(row["date"]))
         payments.append(
             {
-                "date": str(row["date"])[:10],
+                "date": local_date,
+                "timestamp_utc": timestamp_utc,
                 "amount_zec": float(row["amount_zec"]),
-                "memo": "",
+                "memo": str(row.get("memo") or ""),
             }
         )
-    payments.sort(key=lambda p: p["date"])
+    payments.sort(key=lambda p: p["timestamp_utc"])
     return payments
 
 
