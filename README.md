@@ -55,14 +55,26 @@
 
 ## API
 
-Сейчас в репозитории два API. `server.py` пока работает на выдуманных платежах, `backend/main.py` уже на настоящих:
+**Основной API для сайта: `server.py`.** Платежи берутся из ZecLedger (`backend/zecledger.py`), тенге и Excel считает `report.py`.
 
-| Файл | Адреса | Что отдаёт |
-|---|---|---|
-| `server.py` (Жасулан) | `GET /report`, `GET /report.xlsx` | платежи с тенге, итоги, Excel |
-| `backend/main.py` (Чингис) | `POST /payments` | только платежи в ZEC, **настоящие** (через ZecLedger) |
+| Адрес | Что отдаёт |
+|---|---|
+| `POST /report` | `{"payments": [...], "totals": {...}}`: платежи с тенге и итоги |
+| `POST /report.xlsx` | тот же отчёт файлом Excel |
 
-Дальше они объединятся: настоящий `get_payments()` из `backend/` (вызов ZecLedger) подключится к адресам `/report` и `/report.xlsx`.
+Тело запроса у обоих адресов одинаковое (JSON):
+
+```json
+{"viewing_key": "uviewtest1...", "start": "2026-12-01", "end": "2026-12-31", "birthday": 4765000}
+```
+
+- `start`, `end`, `birthday` необязательны. `birthday` нужен только при первом запросе с новым ключом; без него берётся `ZEC_BIRTHDAY` из `backend/.env`.
+- ⚠️ Раньше адреса были `GET /report?key=...`. Мы перешли на POST: ключ в адресе попадает в логи сервера и историю браузера.
+- Ошибки: `400` (неправильный ключ или даты), `502` (ZecLedger или курс недоступны); текст в поле `detail`.
+- Первый запрос с новым ключом синхронизирует кошелёк и может быть долгим; следующие занимают несколько секунд.
+- Пока `date` в UTC, а `memo` всегда пустой: ZecLedger его не отдаёт.
+
+`backend/main.py` (`POST /payments`, только платежи в ZEC без тенге) остался для отладки ZecLedger.
 
 ## Как запустить
 
@@ -80,10 +92,16 @@ venv\Scripts\python demo.py --from 2026-12-05 --to 2026-12-16
 venv\Scripts\python demo.py --offline    # без интернета, фиксированный курс
 ```
 
-Временный сервер для сайта:
+Сервер для сайта (нужны Docker Desktop и настройки в `backend/.env`, см. раздел Backend ниже):
 
 ```powershell
 venv\Scripts\python -m uvicorn server:app --reload --port 8000
+```
+
+Демо без Docker и ZecLedger: платежи из `mock_payments.json`, ключ любой, курсы настоящие.
+
+```powershell
+$env:USE_MOCK_PAYMENTS="1"; venv\Scripts\python -m uvicorn server:app --reload --port 8000
 ```
 
 Документация с кнопкой «попробовать»: http://localhost:8000/docs

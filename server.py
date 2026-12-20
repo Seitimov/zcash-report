@@ -1,70 +1,103 @@
-"""Временный бэкенд, чтобы Мадина делала сайт, не дожидаясь Чингиса.
+"""Бэкенд для сайта: viewing key -> платежи из ZecLedger -> тенге, итоги, Excel.
 
-Адреса те же, что будут в настоящем бэкенде. Платежи пока выдуманные
-(mock_payments.json), а курсы и тенге — настоящие.
+Платежи ищет ZecLedger в Docker (backend/zecledger.py), курсы и тенге
+считает report.py + rates.py.
 
-Когда Чингис закончит, он меняет только get_payments(): вместо чтения
-mock_payments.json — свой вызов ZecLedger по viewing key. Сайт менять не нужно.
+Viewing key принимаем только в ТЕЛЕ POST-запроса, а не в адресе (?key=...):
+адрес попадает в логи сервера и историю браузера, тело запроса туда не пишется.
 
-Запуск:
-    venv\\Scripts\\python -m uvicorn server:app --reload --port 8000
+Демо без Docker и ZecLedger: задайте USE_MOCK_PAYMENTS=1, и платежи
+будут браться из mock_payments.json (курсы при этом настоящие).
+
+Запуск (из корня репозитория):
+    python -m uvicorn server:app --reload --port 8000
+    $env:USE_MOCK_PAYMENTS="1"; python -m uvicorn server:app --port 8000   # демо
 Документация и кнопки «попробовать»: http://localhost:8000/docs
+Настройки ZecLedger: backend/.env (см. backend/.env.example).
 """
 
 import json
+import os
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
+from backend.zecledger import ZecLedgerError, get_payments as zecledger_payments, network_of
 from rates import RateError
 from report import build_report, to_excel
 
 MOCK_FILE = Path(__file__).with_name("mock_payments.json")
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-app = FastAPI(title="Zcash → тенге для бухгалтера (временный бэкенд)")
+app = FastAPI(title="Zcash → тенге для бухгалтера")
 
 # Сайт Мадины может открываться с другого адреса (другой порт, файл) — разрешаем.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
-def get_payments(key: str) -> list[dict]:
-    """ЗАГЛУШКА. Чингис заменит на: viewing key -> список платежей из ZecLedger."""
-    return json.loads(MOCK_FILE.read_text(encoding="utf-8"))
+def use_mock() -> bool:
+    return os.environ.get("USE_MOCK_PAYMENTS") == "1"
 
 
-def _make_report(key: str, start: date | None, end: date | None) -> dict:
-    key = key.strip()
+class ReportRequest(BaseModel):
+    """Что присылает сайт. Даты FastAPI проверяет сам (формат ГГГГ-ММ-ДД)."""
+
+    viewing_key: str = Field(description="Viewing key: uview1... (mainnet) или uviewtest... (testnet)")
+    start: date | None = Field(None, description="С даты, ГГГГ-ММ-ДД")
+    end: date | None = Field(None, description="По дату, ГГГГ-ММ-ДД")
+    birthday: int | None = Field(
+        None,
+        description="Номер блока, с которого искать платежи. Нужен только при первом "
+                    "запросе с этим ключом; без него берётся ZEC_BIRTHDAY из backend/.env",
+    )
+
+
+def get_payments(key: str, birthday: int | None = None) -> list[dict]:
+    """viewing key -> список входящих платежей {"date", "amount_zec", "memo"}."""
+    if use_mock():
+        return json.loads(MOCK_FILE.read_text(encoding="utf-8"))
+    try:
+        network_of(key)  # неправильное начало ключа: ошибка пользователя
+    except ZecLedgerError as e:
+        raise HTTPException(400, str(e)) from e
+    try:
+        return zecledger_payments(key, birthday)
+    except ZecLedgerError as e:
+        raise HTTPException(502, f"Не удалось получить платежи: {e}") from e
+
+
+def _make_report(req: ReportRequest) -> dict:
+    # ВАЖНО: viewing key никуда не печатаем и не сохраняем.
+    key = req.viewing_key.strip()
     if not key:
         raise HTTPException(400, "Вставьте viewing key")
-    if start and end and start > end:
+    if req.start and req.end and req.start > req.end:
         raise HTTPException(400, "Дата «с» позже даты «по»")
+    payments = get_payments(key, req.birthday)
     try:
-        return build_report(get_payments(key), start, end)
+        return build_report(payments, req.start, req.end)
     except RateError as e:
         raise HTTPException(502, f"Не удалось получить курс: {e}") from e
 
 
 @app.get("/")
 def health():
-    return {"status": "ok", "mock": True, "docs": "/docs"}
+    return {"status": "ok", "mock": use_mock(), "docs": "/docs"}
 
 
-@app.get("/report")
-def report(key: str = Query(..., description="Viewing key"),
-           start: date | None = Query(None, description="С даты, ГГГГ-ММ-ДД"),
-           end: date | None = Query(None, description="По дату, ГГГГ-ММ-ДД")):
+@app.post("/report")
+def report(req: ReportRequest):
     """Таблица для сайта: {"payments": [...], "totals": {...}}."""
-    return _make_report(key, start, end)
+    return _make_report(req)
 
 
-@app.get("/report.xlsx")
-def report_xlsx(key: str = Query(..., description="Viewing key"),
-                start: date | None = None, end: date | None = None):
+@app.post("/report.xlsx")
+def report_xlsx(req: ReportRequest):
     """Тот же отчёт файлом Excel — для кнопки «Скачать Excel»."""
-    data = to_excel(_make_report(key, start, end), start, end)
+    data = to_excel(_make_report(req), req.start, req.end)
     return Response(data, media_type=XLSX,
                     headers={"Content-Disposition": 'attachment; filename="zec-report.xlsx"'})
