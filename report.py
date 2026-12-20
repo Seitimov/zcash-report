@@ -117,6 +117,9 @@ def to_excel(report: dict, start: date | None = None, end: date | None = None) -
         for col, v in enumerate(values, start=1):
             c = ws.cell(row=row, column=col, value=v)
             c.border = border
+        # memo пишет отправитель платежа: это всегда ТЕКСТ, а не формула.
+        # Иначе memo вида "=HYPERLINK(...)" Excel выполнит как формулу.
+        ws.cell(row=row, column=8).data_type = "s"
         ws.cell(row=row, column=2).number_format = "DD.MM.YYYY"
         ws.cell(row=row, column=3).number_format = "0.00000000"
         for col in (4, 5, 6, 7):

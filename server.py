@@ -98,6 +98,41 @@ def report(req: ReportRequest):
 @app.post("/report.xlsx")
 def report_xlsx(req: ReportRequest):
     """Тот же отчёт файлом Excel — для кнопки «Скачать Excel»."""
-    data = to_excel(_make_report(req), req.start, req.end)
+    return _xlsx(to_excel(_make_report(req), req.start, req.end))
+
+
+class ExportRow(BaseModel):
+    date: date
+    amount_zec: float = Field(gt=0)
+    memo: str = ""
+
+
+class ExportRequest(BaseModel):
+    """Excel из строк, которые сайт уже получил от /report. Ключ второй раз не нужен."""
+
+    start: date | None = None
+    end: date | None = None
+    payments: list[ExportRow] = Field(max_length=10_000)
+
+
+@app.post("/export.xlsx")
+def export_xlsx(req: ExportRequest):
+    """Excel для сайта без повторной передачи viewing key.
+
+    Сайт присылает дату, сумму ZEC и memo каждой строки. Курсы и тенге
+    сервер считает заново (report.py), чтобы суммы в Excel не зависели от браузера.
+    """
+    if req.start and req.end and req.start > req.end:
+        raise HTTPException(400, "Дата «с» позже даты «по»")
+    payments = [{"date": p.date.isoformat(), "amount_zec": p.amount_zec, "memo": p.memo}
+                for p in req.payments]
+    try:
+        report = build_report(payments, req.start, req.end)
+    except RateError as e:
+        raise HTTPException(502, f"Не удалось получить курс: {e}") from e
+    return _xlsx(to_excel(report, req.start, req.end))
+
+
+def _xlsx(data: bytes) -> Response:
     return Response(data, media_type=XLSX,
                     headers={"Content-Disposition": 'attachment; filename="zec-report.xlsx"'})

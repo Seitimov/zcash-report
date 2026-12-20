@@ -22,14 +22,32 @@ function endpoint(path?: string) {
 const transactions = endpoint(settings.VITE_TRANSACTIONS_PATH)
 const excel = endpoint(settings.VITE_REPORT_PATH)
 
-// Implement these adapters only once the transport contract is agreed with FastAPI.
-// The client deliberately has no default request body, route or response envelope.
+// Contract agreed with the FastAPI server (server.py in the repository root):
+//   VITE_TRANSACTIONS_PATH=report     POST {viewing_key, start, end} -> {payments: [...], totals: {...}}
+//   VITE_REPORT_PATH=export.xlsx      POST {start, end, payments: [{date, amount_zec, memo}]} -> XLSX
+// The Excel request never repeats the viewing key: the server recalculates rates and KZT from the rows.
 export interface BackendAdapters {
   importRequest?: (viewingKey: string, period: Period) => BodyInit
   extractRows?: (response: unknown) => unknown[]
   reportRequest?: (report: Report) => BodyInit
 }
-export const adapters: BackendAdapters = {}
+
+const json = (value: unknown) => new Blob([JSON.stringify(value)], { type: 'application/json' })
+
+export const adapters: BackendAdapters = {
+  importRequest: (viewingKey, period) =>
+    json({ viewing_key: viewingKey, start: period.start, end: period.end }),
+  extractRows: response => {
+    const rows = response && typeof response === 'object' ? (response as { payments?: unknown }).payments : null
+    if (!Array.isArray(rows)) throw new Error('Invalid response')
+    return rows
+  },
+  reportRequest: report => json({
+    start: report.period.start,
+    end: report.period.end,
+    payments: report.payments.map(({ date, amount_zec, memo }) => ({ date, amount_zec, memo })),
+  }),
+}
 export const canExport = Boolean(excel && adapters.reportRequest)
 export const apiOrigin = transactions?.origin
 export const canConnect = Boolean(transactions && adapters.importRequest && adapters.extractRows)

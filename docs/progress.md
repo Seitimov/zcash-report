@@ -58,5 +58,6 @@ zingo-cli 8 и 9 выходят в сеть только через Mixnet (се
 1. ✅ Решено командой: `date` по Астане (UTC+5), исходное время в новом поле `timestamp_utc`, `memo` пустая строка при отсутствии. Реализовано, формат описан в README.
    - [x] Проверено: ZecLedger 0.2.0 memo не отдаёт. **Решение команды (2026-12-20): `memo` оставляем пустой строкой `""`.** Другие варианты (чтение из базы ZecLedger, просьба автору) записаны в [zecledger_notes.md](zecledger_notes.md) на будущее.
 2. ✅ `get_payments()` подключён к `server.py` (с согласия команды). Адреса теперь `POST /report` и `POST /report.xlsx`, ключ в теле запроса. Проверено на тестовом ключе: тенге, итоги, Excel, ошибки; демо-режим `USE_MOCK_PAYMENTS=1`.
-3. Сайт Мадины: заполнить `adapters` в `madina-frontend/src/services/api.ts` под `POST /report` и `POST /report.xlsx` и задать `VITE_API_BASE_URL`, `VITE_TRANSACTIONS_PATH=report`, `VITE_REPORT_PATH=report.xlsx`.
+3. ✅ Сайт Мадины подключён к API: адаптеры в `madina-frontend/src/services/api.ts`, Excel через новый `POST /export.xlsx` (без ключа). Проверено в Chrome на testnet-ключе: подключение, обзор (39 351,1 ₸, 0.125 ZEC, 1 платёж), экспорт. Тесты Мадины (unit и браузерный) проходят. Заодно исправлено: memo в Excel теперь текст, а не формула (`report.py`).
+   - Ограничение: на сайте нет поля birthday, сервер берёт `ZEC_BIRTHDAY` из `backend/.env`. Для чужого кошелька первая синхронизация может не найти ранние платежи.
 4. ✅ Исходящий платёж проверен: `kind: "sent"`, сумма отрицательная. `parse_report` такие платежи пропускает.
